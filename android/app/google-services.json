@@ -1,0 +1,126 @@
+{
+  "project_info": {
+    "project_number": "369914030180",
+    "project_id": "sahabatku-delivery",
+    "storage_bucket": "sahabatku-delivery.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:369914030180:android:5ed2c7fd1dbfe7ba78d771",
+        "android_client_info": {
+          "package_name": "com.example.ojek"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "369914030180-00j4j8ng4kn441p1jfd8tct76rm0i2jb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.ojek",
+            "certificate_hash": "d3e9b9259450a7af783113c0e5631aadf80d5093"
+          }
+        },
+        {
+          "client_id": "369914030180-rmd2i9hb53oju4psnd7fqu6kpm2auff1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDuRspr8M_aKztT-JesSDF9ojjKPRd1PuA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "369914030180-rmd2i9hb53oju4psnd7fqu6kpm2auff1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "369914030180-41aj941f0032itrk91ntg4hs8qvd6d9b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.ojek"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:369914030180:android:4b6de64636f55d9378d771",
+        "android_client_info": {
+          "package_name": "com.example.sahabatku_admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "369914030180-rmd2i9hb53oju4psnd7fqu6kpm2auff1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDuRspr8M_aKztT-JesSDF9ojjKPRd1PuA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "369914030180-rmd2i9hb53oju4psnd7fqu6kpm2auff1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "369914030180-41aj941f0032itrk91ntg4hs8qvd6d9b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.ojek"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:369914030180:android:e8dfce4be58e762378d771",
+        "android_client_info": {
+          "package_name": "com.example.sahabatku_driver"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "369914030180-rmd2i9hb53oju4psnd7fqu6kpm2auff1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDuRspr8M_aKztT-JesSDF9ojjKPRd1PuA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "369914030180-rmd2i9hb53oju4psnd7fqu6kpm2auff1.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "369914030180-41aj941f0032itrk91ntg4hs8qvd6d9b.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.ojek"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

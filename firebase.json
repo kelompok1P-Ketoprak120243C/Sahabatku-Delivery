@@ -1,0 +1,39 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "sahabatku-delivery",
+          "appId": "1:369914030180:android:5ed2c7fd1dbfe7ba78d771",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "sahabatku-delivery",
+          "configurations": {
+            "android": "1:369914030180:android:5ed2c7fd1dbfe7ba78d771",
+            "ios": "1:369914030180:ios:df65bd2efa8ce23c78d771",
+            "macos": "1:369914030180:ios:df65bd2efa8ce23c78d771",
+            "web": "1:369914030180:web:03795d83d646b29778d771",
+            "windows": "1:369914030180:web:c60cfcaa97a7f76778d771"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ]
+}
