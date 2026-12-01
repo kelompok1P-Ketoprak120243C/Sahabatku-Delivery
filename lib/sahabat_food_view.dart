@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'merchant_detail_menu_view.dart';
+import 'riwayat_pesanan_view.dart';
 
 class SahabatFoodView extends StatefulWidget {
   const SahabatFoodView({super.key});
@@ -11,517 +15,789 @@ class SahabatFoodView extends StatefulWidget {
 }
 
 class _SahabatFoodViewState extends State<SahabatFoodView> {
-  final Color _brandBlue = const Color(0xFF0085FF);
-  final Color _bgGrey = const Color(0xFFF7F9FC);
-  final Color _textDark = const Color(0xFF1C1C1C);
+  // --- PALET WARNA SUPERAPP ---
+  static const Color _brandRed = Color(0xFFE52020);
+  static const Color _bgLight = Color(0xFFFFFFFF);
+  static const Color _bgSlate = Color(0xFFF5F6F8);
+  static const Color _textPrimary = Color(0xFF1C1C1C);
+  static const Color _textSecondary = Color(0xFF757575);
+  static const Color _successGreen = Color(0xFF009F3C); 
+  static const Color _promoBadge = Color(0xFFFFF0F0);
+  
+  static const String _prefLabelKey = 'sahabat_food_alamat_label';
+  static const String _prefDetailKey = 'sahabat_food_alamat_detail';
+  static const String _prefLatKey = 'sahabat_food_lat';
+  static const String _prefLngKey = 'sahabat_food_lng';
 
-  String _namaLokasi = "Mengecek Lokasi...";
-  String _detailLokasi = "Mohon tunggu sebentar...";
-  String _selectedRadio = ""; 
+  String _namaLokasi = '';
+  String _detailLokasi = '';
+  double _userLat = 0.0;
+  double _userLng = 0.0;
+  bool _alamatTerisi = false;
+  
+  String _selectedKategori = 'Semua';
+  String _searchQuery = '';
+
+  final List _kategoriList = const [
+    {'icon': 'assets/images/kategori/ayam.png', 'title': 'Ayam'},
+    {'icon': 'assets/images/kategori/aneka_nasi.png', 'title': 'Aneka Nasi'},
+    {'icon': 'assets/images/kategori/jajanan.png', 'title': 'Jajanan'},
+    {'icon': 'assets/images/kategori/minuman.png', 'title': 'Minuman'},
+    {'icon': 'assets/images/kategori/cepat_saji.png', 'title': 'Cepat Saji'},
+    {'icon': 'assets/images/kategori/bakso_soto.png', 'title': 'Bakso & Soto'},
+    {'icon': 'assets/images/kategori/terlaris.png', 'title': 'Terlaris'},
+    {'icon': 'assets/images/kategori/kuliner_nusantara.png', 'title': 'Nusantara'},
+  ];
 
   @override
   void initState() {
     super.initState();
-    _cekStatusGPS();
+    _inisialisasiAlamat();
   }
 
-  // FUNGSI CEK GPS DAN TARIK ALAMAT ASLI
-  Future<void> _cekStatusGPS() async {
-    bool serviceEnabled;
-    LocationPermission permission;
+  Future<void> _inisialisasiAlamat() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedLabel = prefs.getString(_prefLabelKey)?.trim() ?? '';
+    final savedDetail = prefs.getString(_prefDetailKey)?.trim() ?? '';
+    final savedLat = prefs.getDouble(_prefLatKey) ?? 0.0;
+    final savedLng = prefs.getDouble(_prefLngKey) ?? 0.0;
 
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      _tampilkanModalLokasi();
-      return;
-    }
-
-    permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        _tampilkanModalLokasi();
-        return;
-      }
-    }
-    
-    if (permission == LocationPermission.deniedForever) {
-      _tampilkanModalLokasi();
-      return;
-    }
-
-    // JIKA GPS NYALA: Ubah tulisan jadi loading bentar
-    setState(() {
-      _namaLokasi = "Melacak titik...";
-      _detailLokasi = "Mencari alamat...";
-    });
-
-    try {
-      // 1. Tarik koordinat (Latitude & Longitude) akurasi tinggi
-      Position position = await Geolocator.getCurrentPosition(
-  locationSettings: const LocationSettings(
-    accuracy: LocationAccuracy.high,
-  ),
-);
-
-    // 2. Terjemahkan koordinat jadi alamat (Reverse Geocoding)
-    List<Placemark> placemarks = await placemarkFromCoordinates(
-      position.latitude,
-      position.longitude,
-    );
-
-    if (placemarks.isNotEmpty) {
-      Placemark place = placemarks[0];
-      
+    if (savedLabel.isNotEmpty && savedDetail.isNotEmpty) {
+      if (!mounted) return;
       setState(() {
-        // Nama Lokasi ngambil dari nama Desa/Kelurahan atau Kecamatan
-        _namaLokasi = place.subLocality ?? place.locality ?? "Lokasi Saat Ini";
-        
-        // Detail Lokasi ngambil dari Nama Jalan + Kabupaten/Kota
-        String jalan = place.street ?? "";
-        String kota = place.subAdministrativeArea ?? "";
-        
-        _detailLokasi = "$jalan, $kota"; 
+        _namaLokasi = savedLabel;
+        _detailLokasi = savedDetail;
+        _userLat = savedLat;
+        _userLng = savedLng;
+        _alamatTerisi = true;
       });
-    }
-    } catch (e) {
-      // Kalau gagal (misal sinyal jelek), balikin ke mode pop-up manual
-      setState(() {
-        _namaLokasi = "Gagal melacak";
-        _detailLokasi = "Tap untuk pilih manual";
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _bukaHalamanPilihLokasi(wajibDiisi: true);
       });
-      _tampilkanModalLokasi();
     }
   }
 
-  void _tampilkanModalLokasi() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) {
-        return StatefulBuilder( 
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40, height: 4,
-                        decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text('Pilih lokasi pengantaran', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black)),
-                    const SizedBox(height: 20),
-
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.location_off_rounded, color: Colors.black54),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Aktifkan lokasi?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                                const SizedBox(height: 4),
-                                Text('Biar rekomendasi resto makin akurat buatmu.', style: TextStyle(color: Colors.grey.shade600, fontSize: 12, height: 1.3)),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            onPressed: () async {
-                              Navigator.pop(context); 
-                              await Geolocator.requestPermission(); 
-                              _cekStatusGPS(); // Manggil fungsi pelacak lagi
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _brandBlue.withOpacity(0.1), 
-                              foregroundColor: _brandBlue, 
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-                            ),
-                            child: const Text('Aktifkan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          )
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                            title: const Text('Rumah', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                            subtitle: const Text('Jl. Melati No. 123, Komplek Perumahan Indah...', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13)),
-                            trailing: Radio<String>(
-                              value: 'rumah',
-                              groupValue: _selectedRadio,
-                              activeColor: _brandBlue, 
-                              onChanged: (val) => setModalState(() => _selectedRadio = val!),
-                            ),
-                            onTap: () => setModalState(() => _selectedRadio = 'rumah'),
-                          ),
-                          Divider(height: 1, color: Colors.grey.shade200),
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                            title: const Text('Kantor', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                            subtitle: const Text('Gedung Sudirman Tower, Lt. 5, Jl. Jendral Su...', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13)),
-                            trailing: Radio<String>(
-                              value: 'kantor',
-                              groupValue: _selectedRadio,
-                              activeColor: _brandBlue, 
-                              onChanged: (val) => setModalState(() => _selectedRadio = val!),
-                            ),
-                            onTap: () => setModalState(() => _selectedRadio = 'kantor'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade200),
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          icon: Icon(Icons.radio_button_checked, color: _brandBlue, size: 20),
-                          suffixIcon: const Icon(Icons.search, color: Colors.grey, size: 20),
-                          hintText: 'Cari alamat lain...',
-                          hintStyle: const TextStyle(color: Colors.grey, fontSize: 14),
-                          border: InputBorder.none,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _selectedRadio.isEmpty ? null : () {
-                          setState(() {
-                            if (_selectedRadio == 'rumah') {
-                              _namaLokasi = "Rumah";
-                              _detailLokasi = "Jl. Melati No. 123...";
-                            } else if (_selectedRadio == 'kantor') {
-                              _namaLokasi = "Kantor";
-                              _detailLokasi = "Gedung Sudirman Tower...";
-                            }
-                          });
-                          Navigator.pop(context); 
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _selectedRadio.isEmpty ? Colors.grey.shade200 : _brandBlue, 
-                          foregroundColor: _selectedRadio.isEmpty ? Colors.grey : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-                        ),
-                        child: Text('Konfirmasi', style: TextStyle(fontSize: 15, fontWeight: _selectedRadio.isEmpty ? FontWeight.normal : FontWeight.bold)),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+  Future<void> _bukaHalamanPilihLokasi({bool wajibDiisi = false}) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (context) => _PilihLokasiView(
+          wajibDiisi: wajibDiisi,
+          currentAddress: _detailLokasi,
+        ),
+      ),
     );
+
+    if (result != null && result is Map<String, dynamic>) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefLabelKey, result['label']);
+      await prefs.setString(_prefDetailKey, result['detail']);
+      await prefs.setDouble(_prefLatKey, result['lat']);
+      await prefs.setDouble(_prefLngKey, result['lng']);
+
+      setState(() {
+        _namaLokasi = result['label'];
+        _detailLokasi = result['detail'];
+        _userLat = result['lat'];
+        _userLng = result['lng'];
+        _alamatTerisi = true;
+      });
+    } else if (wajibDiisi && !_alamatTerisi) {
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
+  // Menghitung jarak lurus (meter) ke kilometer
+  String _hitungJarakKm(double mLat, double mLng) {
+    if (_userLat == 0 || _userLng == 0 || mLat == 0 || mLng == 0) return '- km';
+    final distanceInMeters = Geolocator.distanceBetween(_userLat, _userLng, mLat, mLng);
+    final distanceInKm = distanceInMeters / 1000;
+    return '${distanceInKm.toStringAsFixed(1)} km';
+  }
+
+  // Estimasi waktu kasar (1km = ~4 menit + 10 menit masak)
+  String _estimasiWaktu(double mLat, double mLng) {
+    if (_userLat == 0 || _userLng == 0 || mLat == 0 || mLng == 0) return '- mnt';
+    final distanceInMeters = Geolocator.distanceBetween(_userLat, _userLng, mLat, mLng);
+    final distanceInKm = distanceInMeters / 1000;
+    final int estimasi = (distanceInKm * 4).round() + 10;
+    return '$estimasi min';
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_alamatTerisi) {
+      return const Scaffold(backgroundColor: _bgLight);
+    }
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _bgLight,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          // 1. APP BAR
+          // APP BAR SUPERAPP (CURVED RED)
           SliverAppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: _brandRed,
             elevation: 0,
             pinned: true,
             floating: true,
-            expandedHeight: 125,
+            expandedHeight: 110,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87),
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 24),
               onPressed: () => Navigator.pop(context),
             ),
+            titleSpacing: 0,
             title: GestureDetector(
-              onTap: _tampilkanModalLokasi, 
+              onTap: () => _bukaHalamanPilihLokasi(wajibDiisi: false),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_namaLokasi, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600)),
+                  const Text(
+                    'ANTAR SEKARANG',
+                    style: TextStyle(fontSize: 10, color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                  ),
                   Row(
                     children: [
-                      // Pake Expanded biar kalau nama jalannya kepanjangan gak bikin error kuning-hitam di layar
                       Expanded(
-                        child: Text(_detailLokasi, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: _textDark, fontWeight: FontWeight.w800)),
+                        child: Text(
+                          _namaLokasi,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.w900),
+                        ),
                       ),
-                      const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Colors.red),
+                      const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: Colors.white),
                     ],
                   ),
                 ],
               ),
             ),
             actions: [
-              IconButton(icon: const Icon(Icons.favorite_border_rounded, color: Colors.black87), onPressed: (){}),
-              IconButton(icon: const Icon(Icons.receipt_long_rounded, color: Colors.black87), onPressed: (){}),
-            ],
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(65),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Container(
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: _bgGrey,
-                    borderRadius: BorderRadius.circular(100),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 16),
-                      const Icon(Icons.search, color: Colors.grey, size: 22),
-                      const SizedBox(width: 8),
-                      const Expanded(child: Text('Lagi mau mamam apa?', style: TextStyle(color: Colors.grey, fontSize: 13))),
-                      Container(height: 20, width: 1, color: Colors.grey.shade300),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.mic_none_rounded, color: Colors.grey, size: 22),
-                      const SizedBox(width: 16),
-                    ],
-                  ),
-                ),
+              IconButton(
+                icon: const Icon(Icons.favorite_border_rounded, color: Colors.white, size: 22),
+                onPressed: () {},
               ),
-            ),
-          ),
-
-          // 2. KONTEN ATAS
-          SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                _buildCategoriesGrid(),
-                const SizedBox(height: 24),
-                _buildFlashSaleBanner(),
-                const SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text('Resto di sekitarmu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _textDark, letterSpacing: -0.5)),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-
-          // 3. LIST RESTORAN
-          StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('merchants').snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40.0), child: Center(child: CircularProgressIndicator())));
-              }
-              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                 return const SliverToBoxAdapter(child: Center(child: Text('Belum ada resto buka.', style: TextStyle(color: Colors.grey))));
-              }
-              var merchants = snapshot.data!.docs;
-              return SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    var data = merchants[index].data() as Map<String, dynamic>;
-                    return _buildRestoListItem(data);
-                  },
-                  childCount: merchants.length,
+              IconButton(
+            icon: const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 22),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RiwayatPesananView(),
                 ),
               );
             },
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 100)), 
+              const SizedBox(width: 8),
+            ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(60),
+              child: Stack(
+                children: [
+                  // Latar belakang lengkung merah menyatu putih
+                  Column(
+                    children: [
+                      Container(height: 30, color: _brandRed),
+                      Container(
+                        height: 30,
+                        decoration: const BoxDecoration(
+                          color: _bgLight,
+                          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Search Bar melayang
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 8,
+                    child: Container(
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.04),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          )
+                        ],
+                      ),
+                      child: TextField(
+                        onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                        style: const TextStyle(fontSize: 14, color: _textPrimary, fontWeight: FontWeight.w600),
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search_rounded, color: _brandRed, size: 22),
+                          hintText: 'Cari resto atau nama makanan...',
+                          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13, fontWeight: FontWeight.normal),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // KONTEN
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 12),
+                
+                // PROMO BANNER (Slide / Deals)
+                _buildPromoBanner(),
+                const SizedBox(height: 24),
+                
+                // KATEGORI GRID (GAYA CLEAN)
+                _buildCategoriesGrid(),
+                const SizedBox(height: 16),
+                Container(height: 8, color: _bgSlate), // Pemisah tebal abu-abu
+
+                // HEADER SECTION RESTO
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                  child: Text(
+                    _selectedKategori == 'Semua' ? 'Pilihan Resto Terdekat' : 'Kategori: $_selectedKategori',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _textPrimary, letterSpacing: -0.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // LIST RESTO (LIVE FIRESTORE + JARAK ASLI)
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('merchants').snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SliverToBoxAdapter(
+                  child: Padding(padding: EdgeInsets.all(40.0), child: Center(child: CircularProgressIndicator(color: _brandRed))),
+                );
+              }
+
+              final docs = snapshot.data?.docs ?? [];
+              final filteredDocs = docs.where((doc) {
+                final data = doc.data() as Map<String, dynamic>;
+                final namaToko = (data['nama_toko'] ?? data['nama_resto'] ?? data['nama'] ?? '').toString().toLowerCase();
+                final kategori = (data['kategori'] ?? '').toString();
+
+                final matchQuery = _searchQuery.isEmpty || namaToko.contains(_searchQuery.toLowerCase());
+                final matchCat = _selectedKategori == 'Semua' || kategori.toLowerCase().contains(_selectedKategori.toLowerCase());
+
+                return matchQuery && matchCat;
+              }).toList();
+
+              if (filteredDocs.isEmpty) {
+                return SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(40),
+                    child: Center(
+                      child: Column(
+                        children: [
+                          Icon(Icons.store_mall_directory_rounded, size: 48, color: Colors.grey.shade300),
+                          const SizedBox(height: 12),
+                          Text('Belum ada resto yang cocok.', style: TextStyle(color: Colors.grey.shade500, fontSize: 14, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    final doc = filteredDocs[index];
+                    final data = doc.data() as Map<String, dynamic>;
+                    return _buildRestoListItem(doc.id, data);
+                  },
+                  childCount: filteredDocs.length,
+                ),
+              );
+            },
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
       ),
     );
   }
 
+  // --- GRID KATEGORI (CLEAN & PROPORTIONAL) ---
   Widget _buildCategoriesGrid() {
-    List<Map<String, dynamic>> cats = [
-      {'icon': '🍗', 'title': 'Ayam'},
-      {'icon': '🍚', 'title': 'Aneka Nasi'},
-      {'icon': '🥟', 'title': 'Jajanan'},
-      {'icon': '🧋', 'title': 'Minuman'},
-      {'icon': '🍔', 'title': 'Cepat Saji'},
-      {'icon': '🍜', 'title': 'Bakso & Soto'},
-      {'icon': '🔥', 'title': 'Terlaris'},
-      {'icon': '⭐', 'title': 'Terdekat'},
-    ];
-
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 4, mainAxisSpacing: 16, crossAxisSpacing: 16, childAspectRatio: 0.85
+        crossAxisCount: 4,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.8,
       ),
-      itemCount: cats.length,
+      itemCount: _kategoriList.length,
       itemBuilder: (context, index) {
-        return Column(
-          children: [
-            Container(
-              height: 55, width: 55,
-              decoration: BoxDecoration(color: _bgGrey, shape: BoxShape.circle, border: Border.all(color: Colors.grey.shade200)),
-              child: Center(child: Text(cats[index]['icon'], style: const TextStyle(fontSize: 28))),
-            ),
-            const SizedBox(height: 8),
-            Text(cats[index]['title'], textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black87)),
-          ],
+        final item = _kategoriList[index];
+        final title = item['title']!;
+        final active = _selectedKategori == title;
+
+        return InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            setState(() {
+              _selectedKategori = active ? 'Semua' : title;
+            });
+          },
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Container(
+                height: 56,
+                width: 56,
+                decoration: BoxDecoration(
+                  color: active ? _brandRed.withOpacity(0.1) : _bgSlate,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: active ? _brandRed : Colors.transparent, width: 1.5),
+                ),
+                child: Center(
+                  child: Image.asset(
+                    item['icon']!,
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                  color: active ? _brandRed : _textPrimary,
+                  height: 1.1,
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
-  Widget _buildFlashSaleBanner() {
+  // --- PROMO BANNER (GAYA DISKON KILAT) ---
+  Widget _buildPromoBanner() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       width: double.infinity,
       height: 140,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFEF4444), Color(0xFFDC2626)]),
-        borderRadius: BorderRadius.circular(20),
+        color: _brandRed,
+        borderRadius: BorderRadius.circular(16),
+        image: const DecorationImage(
+          image: NetworkImage('https://images.unsplash.com/photo-1555939594-58d7cb561ad1?q=80&w=800&auto=format&fit=crop'), // Placeholder Makanan
+          fit: BoxFit.cover,
+          colorFilter: ColorFilter.mode(Colors.black54, BlendMode.darken),
+        ),
       ),
       child: Stack(
         children: [
-          const Positioned(
-            left: 20, top: 20,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Positioned(
+            left: 16,
+            top: 16,
+            child: Row(
               children: [
-                Text('🔥 FLASH SALE 10.10', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, fontStyle: FontStyle.italic)),
-                SizedBox(height: 4),
-                Text('Diskon s.d 70%, sikaaat!', style: TextStyle(color: Colors.white, fontSize: 12)),
+                const Icon(Icons.flash_on_rounded, color: Colors.yellow, size: 20),
+                const SizedBox(width: 4),
+                const Text(
+                  'Diskon Kilat S.d 50%',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16, fontStyle: FontStyle.italic),
+                ),
               ],
             ),
           ),
           Positioned(
-            right: 20, bottom: 20,
+            left: 16,
+            top: 44,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)),
+              child: const Text('Hanya hari ini!', style: TextStyle(color: _brandRed, fontSize: 10, fontWeight: FontWeight.w800)),
+            ),
+          ),
+          Positioned(
+            right: 16,
+            bottom: 16,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(100)),
-              child: const Text('Cek Sekarang', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 12)),
+              child: const Row(
+                children: [
+                  Text('Lihat Promo', style: TextStyle(color: _brandRed, fontWeight: FontWeight.w800, fontSize: 11)),
+                  SizedBox(width: 2),
+                  Icon(Icons.arrow_forward_rounded, size: 12, color: _brandRed),
+                ],
+              ),
             ),
-          )
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildRestoListItem(Map<String, dynamic> data) {
-    String namaToko = data['nama_toko'] ?? 'Resto Sahabatku';
-    bool isBuka = data['status_buka'] ?? false;
+  // --- KARTU RESTO BERGAYA CLEAN & COMPACT ---
+  Widget _buildRestoListItem(String merchantId, Map<String, dynamic> data) {
+    final String namaToko = (data['nama_toko'] ?? data['nama_resto'] ?? data['nama'] ?? 'Resto Sahabatku').toString();
+    final String kategori = (data['kategori'] ?? 'Nusantara').toString();
+    final bool isBuka = data['status_buka'] == true || data['is_open'] == true;
+    final String fotoUrl = (data['foto_toko'] ?? data['banner'] ?? data['image_url'] ?? '').toString();
     
+    // Tarik Lat Lng Resto untuk Jarak
+    final double mLat = (data['lat'] is num) ? (data['lat'] as num).toDouble() : 0.0;
+    final double mLng = (data['lng'] is num) ? (data['lng'] as num).toDouble() : 0.0;
+
+    final jarakStr = _hitungJarakKm(mLat, mLng);
+    final waktuStr = _estimasiWaktu(mLat, mLng);
+
     return InkWell(
-      onTap: () {},
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MerchantDetailMenuView(
+              merchantId: merchantId,
+              merchantData: data,
+              deliveryAddress: '$_namaLokasi • $_detailLokasi',
+              initialCategoryFilter: _selectedKategori == 'Semua' ? null : _selectedKategori,
+            ),
+          ),
+        );
+      },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(bottom: BorderSide(color: Colors.grey.shade100)),
+          border: Border(bottom: BorderSide(color: Color(0xFFF1F5F9))),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(
-              children: [
-                Container(
-                  height: 100, width: 100,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: _bgGrey,
-                    image: const DecorationImage(
-                      image: NetworkImage('https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?auto=format&fit=crop&w=300&q=80'),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-                if (!isBuka)
-                  Container(
-                    height: 100, width: 100,
-                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.6), borderRadius: BorderRadius.circular(16)),
-                    child: const Center(child: Text('TUTUP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14))),
-                  ),
-                Positioned(
-                  bottom: -6, left: 24,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(100), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4)]),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.star_rounded, size: 14, color: Colors.orange),
-                        Text(' 4.8', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                )
-              ],
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            // FOTO RESTO COMPACT
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Stack(
                 children: [
-                  Text(namaToko, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: isBuka ? _textDark : Colors.grey)),
-                  const SizedBox(height: 4),
-                  Text('Aneka Nasi, Cepat Saji, Ayam', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.motorcycle_rounded, size: 14, color: Colors.green.shade700),
-                      const SizedBox(width: 4),
-                      Text('Ongkir Rp10.000', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green.shade700)),
-                      Text(' • 20-30 min', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.red.shade100)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.local_offer_rounded, size: 12, color: Colors.red),
-                        const SizedBox(width: 4),
-                        const Text('Diskon 30%, maks. 15rb', style: TextStyle(fontSize: 10, color: Colors.red, fontWeight: FontWeight.w600)),
-                      ],
+                  fotoUrl.isNotEmpty
+                      ? Image.network(
+                          fotoUrl,
+                          height: 84,
+                          width: 84,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => _buildRestoThumbFallback(),
+                        )
+                      : _buildRestoThumbFallback(),
+                  if (!isBuka)
+                    Container(
+                      height: 84,
+                      width: 84,
+                      color: Colors.black.withOpacity(0.65),
+                      alignment: Alignment.center,
+                      child: const Text('TUTUP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                    ),
+                  // PROMO BADGE OVERLAY
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: const BoxDecoration(
+                        color: _brandRed,
+                        borderRadius: BorderRadius.only(bottomRight: Radius.circular(8)),
+                      ),
+                      child: const Text('PROMO', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
                     ),
                   )
                 ],
               ),
-            )
+            ),
+            const SizedBox(width: 14),
+            
+            // INFORMASI RESTO
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    namaToko,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: isBuka ? _textPrimary : _textSecondary, letterSpacing: -0.2),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    kategori,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // INFO JARAK & RATING BERSIH (TANPA MOTOR)
+                  Row(
+                    children: [
+                      const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFBBF24)),
+                      const SizedBox(width: 2),
+                      const Text('4.8', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _textPrimary)),
+                      const SizedBox(width: 8),
+                      Container(height: 3, width: 3, decoration: const BoxDecoration(color: Colors.grey, shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Text(jarakStr, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+                      const SizedBox(width: 8),
+                      Container(height: 3, width: 3, decoration: const BoxDecoration(color: Colors.grey, shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Text(waktuStr, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  
+                  // DISKON TEXT
+                  Row(
+                    children: [
+                      const Icon(Icons.local_offer_rounded, size: 12, color: _brandRed),
+                      const SizedBox(width: 4),
+                      Text('Diskon 40%, min. transaksi 40rb', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey.shade700)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRestoThumbFallback() {
+    return Container(
+      height: 84,
+      width: 84,
+      color: _bgSlate,
+      alignment: Alignment.center,
+      child: const Icon(Icons.storefront_rounded, color: _textSecondary, size: 28),
+    );
+  }
+}
+
+// ============================================================================
+// HALAMAN PENCARIAN & PEMILIHAN LOKASI (CLEAN MAP SEARCH UI)
+// ============================================================================
+class _PilihLokasiView extends StatefulWidget {
+  final bool wajibDiisi;
+  final String currentAddress;
+  const _PilihLokasiView({required this.wajibDiisi, required this.currentAddress});
+
+  @override
+  State<_PilihLokasiView> createState() => _PilihLokasiViewState();
+}
+
+class _PilihLokasiViewState extends State<_PilihLokasiView> {
+  static const Color _brandRed = Color(0xFFE52020);
+  
+  final TextEditingController _pencarianController = TextEditingController();
+  final TextEditingController _detailController = TextEditingController();
+  String _labelLokasi = 'Lokasi Antar';
+  bool _isDetecting = false;
+  double _lat = 0.0;
+  double _lng = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.currentAddress.isNotEmpty) {
+      _detailController.text = widget.currentAddress;
+    }
+  }
+
+  Future<void> _lacakOtomatis() async {
+    setState(() => _isDetecting = true);
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) throw Exception('GPS Mati');
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception('Izin Ditolak');
+      }
+
+      final position = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high));
+      final placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
+
+      if (placemarks.isNotEmpty) {
+        final place = placemarks.first;
+        final label = (place.subLocality?.trim().isNotEmpty == true ? place.subLocality! : (place.locality?.trim().isNotEmpty == true ? place.locality! : 'Titik Saat Ini')).trim();
+        final detailParts = [place.street ?? '', place.subAdministrativeArea ?? ''].where((s) => s.trim().isNotEmpty).toList();
+        
+        setState(() {
+          _labelLokasi = label;
+          _lat = position.latitude;
+          _lng = position.longitude;
+          _pencarianController.text = label; // Auto fill search bar
+          _detailController.text = detailParts.isNotEmpty ? detailParts.join(', ') : '${position.latitude}, ${position.longitude}';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gagal melacak titik otomatis. Silakan ketik manual.')));
+      }
+    } finally {
+      if (mounted) setState(() => _isDetecting = false);
+    }
+  }
+
+  void _simpanDanKembali() {
+    if (_pencarianController.text.trim().isNotEmpty) {
+      _labelLokasi = _pencarianController.text.trim();
+    }
+    final detail = _detailController.text.trim();
+    if (detail.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Detail alamat wajib diisi.')));
+      return;
+    }
+
+    Navigator.pop(context, {
+      'label': _labelLokasi, 
+      'detail': detail,
+      'lat': _lat,
+      'lng': _lng,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: widget.wajibDiisi
+            ? const SizedBox() 
+            : IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.black87),
+                onPressed: () => Navigator.pop(context),
+              ),
+        title: const Text('Mau diantar ke mana?', style: TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.w800)),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(70),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F6F8), 
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: TextField(
+                controller: _pencarianController,
+                autofocus: widget.wajibDiisi, // Auto focus saat halaman kebuka
+                onChanged: (_) => setState((){}),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.location_on_rounded, color: _brandRed, size: 22),
+                  suffixIcon: _pencarianController.text.isNotEmpty 
+                      ? IconButton(
+                          icon: const Icon(Icons.cancel, color: Colors.grey, size: 18),
+                          onPressed: () => setState(() => _pencarianController.clear()),
+                        )
+                      : null,
+                  hintText: 'Cari nama gedung, jalan, atau area...',
+                  hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.normal),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // TOMBOL LOKASI SAAT INI (GAYA GRAB)
+            InkWell(
+              onTap: _isDetecting ? null : _lacakOtomatis,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    const Icon(Icons.my_location_rounded, color: Color(0xFF009F3C)), // Ikon Hijau Lokasi
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        _isDetecting ? 'Sedang mencari lokasi...' : 'Gunakan lokasi saat ini',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF009F3C)),
+                      ),
+                    ),
+                    if (_isDetecting) const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF009F3C))),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 32, color: Color(0xFFF5F6F8), thickness: 2),
+            
+            const Text('Detail Alamat', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.black87)),
+            const SizedBox(height: 4),
+            Text('Tambahkan patokan agar driver mudah mencari.', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _detailController,
+              maxLines: 3,
+              onChanged: (_) => setState((){}),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              decoration: InputDecoration(
+                hintText: 'Cth: Pagar hitam depan Indomaret, kos kamar no 5.',
+                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13, fontWeight: FontWeight.normal),
+                filled: true,
+                fillColor: const Color(0xFFF5F6F8),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            height: 50,
+            child: ElevatedButton(
+              onPressed: _detailController.text.trim().isEmpty ? null : _simpanDanKembali,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _brandRed,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+                elevation: 0,
+              ),
+              child: const Text('Simpan Lokasi', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            ),
+          ),
         ),
       ),
     );

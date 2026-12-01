@@ -321,3 +321,53 @@ exports.kirimNotifChatOtomatis = onDocumentCreated('orders/{orderId}/chats/{chat
         console.error('Gagal kirim notif chat:', error);
     }
 });
+
+// ==========================================================
+// FUNGSI 6: PUSH NOTIFICATION BROADCAST / PROMO (GEN 2)
+// ==========================================================
+exports.sendPushNotification = onDocumentCreated('notifications/{docId}', async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const data = snap.data();
+
+    // Tentukan topik tujuan berdasarkan target dari Admin (customers / drivers / all)
+    const rawTarget = (data.target || "customers").toLowerCase();
+    let topic = "customers";
+    if (rawTarget === "drivers") topic = "drivers";
+    if (rawTarget === "all" || rawTarget === "semua") topic = "all";
+
+    const title = data.judul || data.title || "Info & Promo Sahabatku";
+    const body = data.pesan || data.body || "";
+    const imageUrl = data.image_url && data.image_url.trim() !== "" ? data.image_url.trim() : undefined;
+
+    const messagePayload = {
+        topic: topic,
+        notification: {
+            title: title,
+            body: body,
+            ...(imageUrl ? { imageUrl: imageUrl } : {}),
+        },
+        android: {
+            priority: "high",
+            notification: {
+                channelId: "sahabatku_high_channel",
+                sound: "default",
+                defaultVibrateTimings: true,
+                ...(imageUrl ? { imageUrl: imageUrl } : {}),
+            },
+        },
+        data: {
+            kategori: (data.kategori || "PROMO").toString(),
+            image_url: imageUrl || "",
+            click_action: "FLUTTER_NOTIFICATION_CLICK",
+        },
+    };
+
+    try {
+        await getMessaging().send(messagePayload);
+        console.log(`✅ Push Notification "${title}" berhasil dikirim ke topik [${topic}]`);
+    } catch (error) {
+        console.error('❌ Gagal kirim push notification broadcast:', error);
+    }
+});

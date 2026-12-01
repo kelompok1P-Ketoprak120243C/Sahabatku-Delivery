@@ -6,6 +6,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+import 'config/app_secrets.dart';
 
 // Alias agar dipanggil sebagai CsChatView maupun ChatCSView dari ProfileView tetap aman
 typedef ChatCSView = CsChatView;
@@ -99,7 +100,7 @@ class _CsChatViewState extends State<CsChatView> {
   // 🧠 OTAK MIMIN AI KHUSUS CUSTOMER (GEMINI 2.5 FLASH)
   // ==========================================
   Future<void> _panggilAIGemini(String pesanCustomer, {File? imageFile}) async {
-    const apiKey = 'AIzaSyB7o0PGDGfe3O-26gvKCvKSEaJQDF673c0';
+    const apiKey = AppSecrets.geminiApiKey;
     if (apiKey.trim().isEmpty) return;
 
     if (mounted) setState(() => _isAiTyping = true);

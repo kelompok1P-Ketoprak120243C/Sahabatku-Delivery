@@ -1,9 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:intl/intl.dart';
 import 'home_view.dart';
 
 class TopUpSuccessView extends StatelessWidget {
-  const TopUpSuccessView({super.key});
+  final int nominal; // Variabel penampung jumlah top up
+
+  const TopUpSuccessView({super.key, required this.nominal});
+
+  String _formatRupiah(int number) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(number);
+  }
 
   void _kembaliKeBeranda(BuildContext context) {
     if (Navigator.of(context).canPop()) {
@@ -36,32 +47,47 @@ class TopUpSuccessView extends StatelessWidget {
                 const Spacer(),
                 
                 // ==========================================
-                // WIDGET LOTTIE ANIMATION (Otomatis Looping)
+                // WIDGET LOTTIE ANIMATION
                 // ==========================================
                 Lottie.asset(
-                  'assets/top_up_success.json', // Pastikan nama filenya sesuai
-                  width: 300,
-                  height: 300,
+                  'assets/top_up_success.json', 
+                  width: 250,
+                  height: 250,
                   fit: BoxFit.contain,
-                  repeat: true, // Bikin animasinya muter terus
+                  repeat: true, 
                 ),
                 
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 
                 const Text(
                   'Top Up Berhasil!',
                   style: TextStyle(
-                    fontSize: 28,
+                    fontSize: 24,
                     fontWeight: FontWeight.w900,
                     color: Colors.black87,
                   ),
                 ),
+                
+                const SizedBox(height: 8),
+
+                // Teks Nominal Top Up (Warna Biru Menonjol)
+                Text(
+                  _formatRupiah(nominal),
+                  style: const TextStyle(
+                    fontSize: 34,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF0085FF),
+                    letterSpacing: -1,
+                  ),
+                ),
+
                 const SizedBox(height: 12),
+                
                 const Text(
-                  'Saldo SahabatPay kamu sudah bertambah.\nSiap digunakan untuk transaksi!',
+                  'Saldo SahabatPay kamu sudah bertambah.\nSiap digunakan untuk bayar perjalanan!',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 14,
                     color: Colors.black54,
                     height: 1.5,
                   ),

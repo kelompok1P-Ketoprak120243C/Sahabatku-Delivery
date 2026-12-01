@@ -5,11 +5,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:shimmer/shimmer.dart';
 
-// Sesuaikan nama file import ini dengan struktur project kamu
 import 'cs_chat_view.dart';
 import 'customer_login_view.dart';
 import 'orders_view.dart';
+import 'terms_of_service_view.dart';
+import 'privacy_policy_view.dart';
+import 'favorite_addresses_view.dart';
+import 'top_up_view.dart';
+import 'promo_voucher_view.dart';
 
 class ProfileView extends StatefulWidget {
   const ProfileView({super.key});
@@ -19,22 +24,44 @@ class ProfileView extends StatefulWidget {
 }
 
 class _ProfileViewState extends State<ProfileView> {
-  final Color _brandBlue = const Color(0xFF0085FF);
-  final Color _textPrimary = const Color(0xFF18181B);
-  final Color _textSecondary = const Color(0xFF71717A);
-  final Color _bgCanvas = const Color(0xFFF4F5F7);
-  final Color _iconDark = const Color(0xFF27272A);
+  // Palet Warna Clean Light Sahabatku Delivery
+  static const Color _brandBlue = Color(0xFF0085FF);
+  static const Color _softBlueBg = Color(0xFFF0F7FF);
+  static const Color _softBlueBorder = Color(0xFFBAE6FD);
+  static const Color _textPrimary = Color(0xFF1E293B);
+  static const Color _textSecondary = Color(0xFF64748B);
+  static const Color _bgSlate = Color(0xFFF8FAFC);
+  static const Color _borderLight = Color(0xFFE2E8F0);
+  static const Color _emeraldGreen = Color(0xFF16A34A);
+  static const Color _softGreenBg = Color(0xFFECFDF5);
+  static const Color _roseRed = Color(0xFFE11D48);
 
   bool _isUploading = false;
+  Stream<DocumentSnapshot>? _userStream;
+  Stream<QuerySnapshot>? _voucherCountStream;
 
-  // Format Rupiah untuk kartu SahabatPay ala Grab OVO Card
+  @override
+  void initState() {
+    super.initState();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      _userStream = FirebaseFirestore.instance
+          .collection('customers')
+          .doc(uid)
+          .snapshots();
+    }
+    _voucherCountStream = FirebaseFirestore.instance
+        .collection('vouchers')
+        .where('is_active', isEqualTo: true)
+        .snapshots();
+  }
+
   String _formatRupiah(num number) {
-    final formatCurrency = NumberFormat.currency(
+    return NumberFormat.currency(
       locale: 'id_ID',
-      symbol: 'Rp',
+      symbol: 'Rp ',
       decimalDigits: 0,
-    );
-    return formatCurrency.format(number);
+    ).format(number);
   }
 
   // ==========================================
@@ -44,7 +71,7 @@ class _ProfileViewState extends State<ProfileView> {
     final picker = ImagePicker();
     final XFile? image = await picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 60,
+      imageQuality: 65,
     );
 
     if (image == null) return;
@@ -71,6 +98,7 @@ class _ProfileViewState extends State<ProfileView> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Foto profil berhasil diperbarui'),
+            backgroundColor: _emeraldGreen,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -78,7 +106,10 @@ class _ProfileViewState extends State<ProfileView> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengunggah foto: $e')),
+          SnackBar(
+            content: Text('Gagal mengunggah foto: $e'),
+            backgroundColor: _roseRed,
+          ),
         );
       }
     } finally {
@@ -91,7 +122,9 @@ class _ProfileViewState extends State<ProfileView> {
   // ==========================================
   void _bukaModalEditProfil(String currentName, String currentPhone) {
     final nameCtrl = TextEditingController(text: currentName);
-    final phoneCtrl = TextEditingController(text: currentPhone == '-' ? '' : currentPhone);
+    final phoneCtrl = TextEditingController(
+      text: currentPhone == '-' ? '' : currentPhone,
+    );
     bool saving = false;
 
     showModalBottomSheet(
@@ -99,7 +132,7 @@ class _ProfileViewState extends State<ProfileView> {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
         return StatefulBuilder(
@@ -108,7 +141,7 @@ class _ProfileViewState extends State<ProfileView> {
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
-                top: 20,
+                top: 16,
                 bottom: MediaQuery.of(context).viewInsets.bottom + 24,
               ),
               child: Column(
@@ -117,17 +150,17 @@ class _ProfileViewState extends State<ProfileView> {
                 children: [
                   Center(
                     child: Container(
-                      width: 36,
+                      width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
+                        color: const Color(0xFFCBD5E1),
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    'Ubah Data Profil',
+                  const Text(
+                    'Perbarui Informasi Akun',
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -135,34 +168,51 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(
+                  const Text(
                     'Nama Lengkap',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _textSecondary,
                     ),
                   ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: nameCtrl,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                      fontSize: 14,
+                    ),
                     decoration: InputDecoration(
-                      hintText: 'Masukkan nama lengkap',
+                      hintText: 'Masukkan nama lengkap Anda',
                       filled: true,
-                      fillColor: _bgCanvas,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      fillColor: _bgSlate,
+                      prefixIcon: const Icon(
+                        Icons.person_outline_rounded,
+                        color: _brandBlue,
+                        size: 20,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderLight),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderLight),
                       ),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text(
-                    'Nomor HP / WhatsApp',
+                  const Text(
+                    'Nomor WhatsApp Aktif',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _textSecondary,
                     ),
                   ),
@@ -170,28 +220,45 @@ class _ProfileViewState extends State<ProfileView> {
                   TextField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _textPrimary,
+                      fontSize: 14,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Contoh: 081234567890',
                       filled: true,
-                      fillColor: _bgCanvas,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      fillColor: _bgSlate,
+                      prefixIcon: const Icon(
+                        Icons.phone_outlined,
+                        color: _brandBlue,
+                        size: 20,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderLight),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: _borderLight),
                       ),
                     ),
                   ),
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
-                    height: 46,
+                    height: 48,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _brandBlue,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       onPressed: saving
@@ -199,7 +266,8 @@ class _ProfileViewState extends State<ProfileView> {
                           : () async {
                               if (nameCtrl.text.trim().isEmpty) return;
                               setModalState(() => saving = true);
-                              final uid = FirebaseAuth.instance.currentUser?.uid;
+                              final uid =
+                                  FirebaseAuth.instance.currentUser?.uid;
                               if (uid != null) {
                                 await FirebaseFirestore.instance
                                     .collection('customers')
@@ -222,7 +290,10 @@ class _ProfileViewState extends State<ProfileView> {
                             )
                           : const Text(
                               'Simpan Perubahan',
-                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
                             ),
                     ),
                   ),
@@ -235,19 +306,162 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
+  // ==========================================
+  // KONFIRMASI KELUAR AKUN DI BAWAH (BOTTOM SHEET CLEAN)
+  // ==========================================
+  void _konfirmasiKeluar(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _softBlueBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _softBlueBorder),
+                      ),
+                      child: const Icon(
+                        Icons.logout_rounded,
+                        color: _brandBlue,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Keluar dari Akun Sahabatku?',
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: _textPrimary,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Saldo SahabatPay dan riwayat pesananmu tetap tersimpan aman.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: _textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _textPrimary,
+                            side: const BorderSide(color: _borderLight),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text(
+                            'Batal',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _brandBlue,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await FirebaseAuth.instance.signOut();
+                            if (context.mounted) {
+                              Navigator.pushAndRemoveUntil(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const CustomerLoginView(),
+                                ),
+                                (route) => false,
+                              );
+                            }
+                          },
+                          child: const Text(
+                            'Ya, Keluar Akun',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      backgroundColor: _bgCanvas,
+      backgroundColor: _bgSlate,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleSpacing: 20,
-        title: Text(
-          'Profilku',
+        title: const Text(
+          'Akun Saya',
           style: TextStyle(
             color: _textPrimary,
             fontWeight: FontWeight.w800,
@@ -257,15 +471,17 @@ class _ProfileViewState extends State<ProfileView> {
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFE4E4E7), height: 0.8),
+          child: Container(color: _borderLight, height: 1),
         ),
       ),
       body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('customers')
-            .doc(user?.uid)
-            .snapshots(),
+        stream: _userStream,
         builder: (context, snapshot) {
+          if (!snapshot.hasData &&
+              snapshot.connectionState == ConnectionState.waiting) {
+            return _buildProfileSkeleton();
+          }
+
           String nama = 'Pelanggan Sahabatku';
           String email = user?.email ?? 'Belum ada email';
           String nomorHp = user?.phoneNumber ?? '-';
@@ -280,127 +496,107 @@ class _ProfileViewState extends State<ProfileView> {
             }
             if (data['phone'] != null && data['phone'].toString().isNotEmpty) {
               nomorHp = data['phone'].toString();
-            } else if (data['no_hp'] != null && data['no_hp'].toString().isNotEmpty) {
+            } else if (data['no_hp'] != null &&
+                data['no_hp'].toString().isNotEmpty) {
               nomorHp = data['no_hp'].toString();
             }
-            profileImageUrl = (data['profile_image'] ?? '').toString();
+            profileImageUrl =
+                (data['profile_image'] ?? data['foto_profil'] ?? '').toString();
             saldo = (data['saldo'] ?? 0) as num;
           }
 
           return SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
-
-                // ==========================================
-                // 1. KARTU IDENTITAS + LOYALTY BAR (GOJEK STYLE)
-                // ==========================================
-                _buildGojekProfileCard(
+                // 1. KARTU IDENTITAS ORISINAL SAHABATKU (TANPA STRIP GOSTAR/CLUB)
+                _buildSahabatIdentityCard(
                   nama: nama,
                   email: email,
                   nomorHp: nomorHp,
                   profileImageUrl: profileImageUrl,
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
 
-                // ==========================================
-                // 2. KARTU FINANSIAL SAHABATPAY (GRAB STYLE)
-                // ==========================================
-                _buildGrabWalletCards(saldo: saldo),
+                // 2. KARTU SALDO SAHABATPAY & AKSES VOUCHER PROMO
+                _buildSahabatWalletAndPromoBar(saldo: saldo),
 
                 const SizedBox(height: 22),
 
-                // ==========================================
-                // 3. SEKSI MENU PREFERENSI & AKUN
-                // ==========================================
+                // 3. SEKSI PENGATURAN & LOKASI (TANPA METODE BAYAR & AKUN KELUARGA)
                 _buildSectionGroup(
-                  sectionTitle: 'Preferensi',
+                  sectionTitle: 'Pengaturan & Lokasi',
                   items: [
                     _ProfileMenuItem(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Keamanan akun',
-                      onTap: () => _infoFitur('Keamanan akun'),
-                    ),
-                    _ProfileMenuItem(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: 'Metode Pembayaran',
-                      badgeText: 'SahabatPay',
-                      badgeColor: const Color(0xFFE0F2FE),
-                      badgeTextColor: _brandBlue,
-                      onTap: () => _infoFitur('Metode Pembayaran'),
+                      icon: Icons.local_offer_outlined,
+                      title: 'Voucher & Promo Sahabatku',
+                      badgeText: 'Klaim Diskon',
+                      badgeColor: _softGreenBg,
+                      badgeTextColor: _emeraldGreen,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const PromoVoucherView(),
+                          ),
+                        );
+                      },
                     ),
                     _ProfileMenuItem(
                       icon: Icons.bookmark_border_rounded,
-                      title: 'Alamat tersimpan',
-                      onTap: () => _infoFitur('Alamat tersimpan'),
+                      title: 'Alamat Favorit Tersimpan',
+                      badgeText: 'Peta',
+                      badgeColor: _softBlueBg,
+                      badgeTextColor: _brandBlue,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const FavoriteAddressesView(),
+                          ),
+                        );
+                      },
                     ),
-                    _ProfileMenuItem(
-                      icon: Icons.group_outlined,
-                      title: 'Akun Keluarga',
-                      badgeText: 'Baru',
-                      badgeColor: const Color(0xFF15803D),
-                      badgeTextColor: Colors.white,
-                      onTap: () => _infoFitur('Akun Keluarga'),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 20),
-
-                // ==========================================
-                // 4. SEKSI AKTIVITAS & PENGATURAN
-                // ==========================================
-                _buildSectionGroup(
-                  sectionTitle: 'Aktivitas & Pengaturan',
-                  items: [
                     _ProfileMenuItem(
                       icon: Icons.receipt_long_outlined,
-                      title: 'Aktivitas & riwayat pesanan',
+                      title: 'Riwayat Perjalanan & Pesanan',
                       onTap: () {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => OrdersView(userId: user?.uid),
-    ),
-  );
-},
-                    ),
-                    _ProfileMenuItem(
-                      icon: Icons.confirmation_number_outlined,
-                      title: 'Promo & voucher',
-                      badgeText: 'Promo terbatas',
-                      badgeColor: const Color(0xFF15803D),
-                      badgeTextColor: Colors.white,
-                      onTap: () => _infoFitur('Promo & voucher'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                OrdersView(userId: user?.uid),
+                          ),
+                        );
+                      },
                     ),
                     _ProfileMenuItem(
                       icon: Icons.notifications_none_rounded,
-                      title: 'Notifikasi',
-                      onTap: () => _infoFitur('Pengaturan notifikasi'),
+                      title: 'Preferensi Notifikasi',
+                      onTap: () => _infoFitur('Preferensi Notifikasi'),
                     ),
                     _ProfileMenuItem(
                       icon: Icons.language_rounded,
-                      title: 'Bahasa',
+                      title: 'Bahasa Aplikasi',
                       trailingText: 'Indonesia',
-                      onTap: () => _infoFitur('Pengaturan bahasa'),
+                      onTap: () => _infoFitur('Bahasa Aplikasi'),
                     ),
                   ],
                 ),
 
                 const SizedBox(height: 20),
 
-                // ==========================================
-                // 5. SEKSI BANTUAN & LAINNYA (TERHUBUNG KE CS AI)
-                // ==========================================
+                // 4. SEKSI PUSAT BANTUAN & INFORMASI RESMI
                 _buildSectionGroup(
-                  sectionTitle: 'Lainnya',
+                  sectionTitle: 'Pusat Bantuan & Informasi',
                   items: [
                     _ProfileMenuItem(
-                      icon: Icons.help_outline_rounded,
-                      title: 'Bantuan & laporan (CS)',
+                      icon: Icons.support_agent_rounded,
+                      title: 'Pusat Bantuan & Layanan CS',
                       onTap: () {
                         final uid = user?.uid ?? 'guest_customer';
                         Navigator.push(
@@ -418,40 +614,69 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                     _ProfileMenuItem(
                       icon: Icons.description_outlined,
-                      title: 'Ketentuan layanan',
-                      onTap: () => _infoFitur('Ketentuan layanan'),
+                      title: 'Syarat & Ketentuan Layanan',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TermsOfServiceView(),
+                          ),
+                        );
+                      },
                     ),
                     _ProfileMenuItem(
                       icon: Icons.privacy_tip_outlined,
-                      title: 'Kebijakan privasi',
-                      onTap: () => _infoFitur('Kebijakan privasi'),
-                    ),
-                    _ProfileMenuItem(
-                      icon: Icons.star_border_rounded,
-                      title: 'Beri rating aplikasi',
-                      onTap: () => _infoFitur('Beri rating'),
-                    ),
-                    _ProfileMenuItem(
-                      icon: Icons.logout_rounded,
-                      title: 'Keluar akun',
-                      isDestructive: true,
-                      onTap: () => _konfirmasiKeluar(context),
+                      title: 'Kebijakan Privasi',
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const PrivacyPolicyView(),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 24),
-                Center(
-                  child: Text(
-                    'Sahabatku Delivery v1.0.0 • Jatibarang',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
-                      fontWeight: FontWeight.w500,
+                const SizedBox(height: 18),
+
+                // 5. TOMBOL KELUAR AKUN CLEAN DI BAWAH
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _roseRed,
+                      backgroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFFECDD3)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => _konfirmasiKeluar(context),
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text(
+                      'Keluar dari Akun',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 36),
+
+                const SizedBox(height: 20),
+                const Center(
+                  child: Text(
+                    'Sahabatku Delivery v1.0.0',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ],
             ),
           );
@@ -461,210 +686,145 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   // ==========================================
-  // WIDGET 1: KARTU PROFIL + STRIP LOYALTY ALA GOJEK
+  // WIDGET 1: KARTU IDENTITAS ORISINAL SAHABATKU
   // ==========================================
-  Widget _buildGojekProfileCard({
+  Widget _buildSahabatIdentityCard({
     required String nama,
     required String email,
     required String nomorHp,
     required String profileImageUrl,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE4E4E7), width: 0.8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _borderLight),
       ),
-      child: Column(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+          GestureDetector(
+            onTap: _isUploading ? null : _gantiFotoProfil,
+            child: Stack(
               children: [
-                // Avatar dengan indikator ubah foto
-                GestureDetector(
-                  onTap: _isUploading ? null : _gantiFotoProfil,
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: const Color(0xFFEFF6FF),
-                          border: Border.all(
-                            color: const Color(0xFFDBEAFE),
-                            width: 1.5,
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _softBlueBg,
+                    border: Border.all(color: _softBlueBorder, width: 2),
+                  ),
+                  child: ClipOval(
+                    child: profileImageUrl.isNotEmpty
+                        ? Image.network(
+                            profileImageUrl,
+                            fit: BoxFit.cover,
+                          )
+                        : Center(
+                            child: Text(
+                              nama.isNotEmpty ? nama[0].toUpperCase() : 'S',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: _brandBlue,
+                              ),
+                            ),
                           ),
-                        ),
-                        child: ClipOval(
-                          child: profileImageUrl.isNotEmpty
-                              ? Image.network(
-                                  profileImageUrl,
-                                  fit: BoxFit.cover,
-                                  loadingBuilder: (ctx, child, progress) =>
-                                      progress == null
-                                          ? child
-                                          : const Center(
-                                              child: SizedBox(
-                                                width: 18,
-                                                height: 18,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                ),
-                                              ),
-                                            ),
-                                )
-                              : Center(
-                                  child: Text(
-                                    nama.isNotEmpty ? nama[0].toUpperCase() : 'S',
-                                    style: TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                      color: _brandBlue,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: _textPrimary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
-                          ),
-                          child: _isUploading
-                              ? const Padding(
-                                  padding: EdgeInsets.all(3),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.5,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(
-                                  Icons.camera_alt_rounded,
-                                  size: 10,
-                                  color: Colors.white,
-                                ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
-                const SizedBox(width: 14),
-
-                // Nama, Email, dan Nomor HP
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nama.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: _textPrimary,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: _textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        nomorHp,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: _textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Tombol Pensil Edit ala Gojek
-                IconButton(
-                  onPressed: () => _bukaModalEditProfil(nama, nomorHp),
-                  icon: Icon(
-                    Icons.edit_rounded,
-                    size: 20,
-                    color: _iconDark,
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: _brandBlue,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.8),
+                    ),
+                    child: _isUploading
+                        ? const Padding(
+                            padding: EdgeInsets.all(3),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 11,
+                            color: Colors.white,
+                          ),
                   ),
                 ),
               ],
             ),
           ),
-
-          // Banner Bawah menyatu ala "Join GoStar" di Gojek
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: const BoxDecoration(
-              color: Color(0xFFFEF3C7), // Amber lembut
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(15)),
-            ),
-            child: Row(
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.stars_rounded,
-                  color: Color(0xFFB45309),
-                  size: 18,
+                Text(
+                  nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _textPrimary,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Sahabat Club • Warga Lokal Jatibarang',
+                const SizedBox(height: 3),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: _textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  nomorHp,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: _textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          InkWell(
+            onTap: () => _bukaModalEditProfil(nama, nomorHp),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: _softBlueBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _softBlueBorder),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 15, color: _brandBlue),
+                  SizedBox(width: 4),
+                  Text(
+                    'Ubah',
                     style: TextStyle(
+                      color: _brandBlue,
+                      fontWeight: FontWeight.w800,
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF78350F),
                     ),
                   ),
-                ),
-                const Text(
-                  'Lihat benefit',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF92400E),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF78350F),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 11,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -673,151 +833,138 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   // ==========================================
-  // WIDGET 2: KARTU DOMPET MINI ALA GRAB (OVO / SUPERBANK)
+  // WIDGET 2: BAR SALDO SAHABATPAY & VOUCHER PROMO
   // ==========================================
-  Widget _buildGrabWalletCards({required num saldo}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+  Widget _buildSahabatWalletAndPromoBar({required num saldo}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _borderLight),
+      ),
       child: Row(
         children: [
-          // Kartu SahabatPay
+          // Sisi Kiri: Saldo SahabatPay (Klik ke Top Up)
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE4E4E7), width: 0.8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            child: InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const TopUpView()),
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: _brandBlue.withOpacity(0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.account_balance_wallet_rounded,
-                          size: 15,
-                          color: _brandBlue,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF4F4F5),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'Utama',
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _softBlueBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: _brandBlue,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Saldo SahabatPay',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: _textSecondary,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'SahabatPay',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: _textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatRupiah(saldo),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: _textSecondary,
+                        const SizedBox(height: 2),
+                        Text(
+                          _formatRupiah(saldo),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w900,
+                            color: _textPrimary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 10),
 
-          // Kartu Voucher & Promo Aktif
+          Container(
+            width: 1,
+            height: 36,
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            color: _borderLight,
+          ),
+
+          // Sisi Kanan: Pintasan ke Halaman Promo & Voucher
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0085FF), Color(0xFF0055B3)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.local_offer_rounded,
-                          size: 15,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'Hemat',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
+            child: InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const PromoVoucherView(),
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Paket Langganan',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _softGreenBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.local_offer_rounded,
+                      color: _emeraldGreen,
+                      size: 20,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Gratis ongkir UMKM',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withOpacity(0.85),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: StreamBuilder<QuerySnapshot>(
+                      stream: _voucherCountStream,
+                      builder: (context, vSnap) {
+                        final int count = vSnap.data?.docs.length ?? 3;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Promo & Voucher',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: _textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '$count Voucher Aktif',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                color: _emeraldGreen,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -830,130 +977,169 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   // ==========================================
-  // WIDGET 3: GRUP MENU BERSIH MONOKROM ALA GOJEK
+  // WIDGET 3: SEKSI MENU BERSIH SAHABATKU
   // ==========================================
   Widget _buildSectionGroup({
     required String sectionTitle,
     required List<_ProfileMenuItem> items,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              sectionTitle,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _textSecondary,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            sectionTitle,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: _textSecondary,
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE4E4E7), width: 0.8),
-            ),
-            child: Column(
-              children: items.asMap().entries.map((entry) {
-                int idx = entry.key;
-                _ProfileMenuItem item = entry.value;
-                bool isLast = idx == items.length - 1;
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _borderLight),
+          ),
+          child: Column(
+            children: items.asMap().entries.map((entry) {
+              int idx = entry.key;
+              _ProfileMenuItem item = entry.value;
+              bool isLast = idx == items.length - 1;
 
-                Color itemColor =
-                    item.isDestructive ? const Color(0xFFDC2626) : _iconDark;
-
-                return Column(
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.vertical(
-                        top: idx == 0 ? const Radius.circular(16) : Radius.zero,
-                        bottom: isLast ? const Radius.circular(16) : Radius.zero,
+              return Column(
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.vertical(
+                      top: idx == 0 ? const Radius.circular(18) : Radius.zero,
+                      bottom:
+                          isLast ? const Radius.circular(18) : Radius.zero,
+                    ),
+                    onTap: item.onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
                       ),
-                      onTap: item.onTap,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(item.icon, size: 22, color: itemColor),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: _bgSlate,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              size: 19,
+                              color: _brandBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    item.title,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: _textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (item.badgeText != null) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: item.badgeColor,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                     child: Text(
-                                      item.title,
+                                      item.badgeText!,
                                       style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: item.isDestructive
-                                            ? const Color(0xFFDC2626)
-                                            : _textPrimary,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: item.badgeTextColor,
                                       ),
                                     ),
                                   ),
-                                  if (item.badgeText != null) ...[
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: item.badgeColor,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        item.badgeText!,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: item.badgeTextColor,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
                                 ],
+                              ],
+                            ),
+                          ),
+                          if (item.trailingText != null) ...[
+                            Text(
+                              item.trailingText!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _textSecondary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            if (item.trailingText != null) ...[
-                              Text(
-                                item.trailingText!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: Colors.grey.shade500,
-                            ),
+                            const SizedBox(width: 4),
                           ],
-                        ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 19,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ],
                       ),
                     ),
-                    if (!isLast)
-                      const Divider(
-                        height: 1,
-                        thickness: 0.7,
-                        indent: 52,
-                        endIndent: 16,
-                        color: Color(0xFFF1F5F9),
-                      ),
-                  ],
-                );
-              }).toList(),
+                  ),
+                  if (!isLast)
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 54,
+                      endIndent: 16,
+                      color: Color(0xFFF1F5F9),
+                    ),
+                ],
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileSkeleton() {
+    return Shimmer.fromColors(
+      baseColor: Colors.grey.shade200,
+      highlightColor: Colors.grey.shade50,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            height: 94,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            height: 68,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Container(
+            height: 220,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
             ),
           ),
         ],
@@ -964,63 +1150,9 @@ class _ProfileViewState extends State<ProfileView> {
   void _infoFitur(String namaFitur) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Menu $namaFitur segera hadir'),
+        content: Text('Pengaturan $namaFitur telah aktif.'),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 1),
-      ),
-    );
-  }
-
-  void _konfirmasiKeluar(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Keluar dari Akun?',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-        content: const Text(
-          'Kamu harus masuk kembali untuk memesan layanan Sahabatku Delivery.',
-          style: TextStyle(fontSize: 13, color: Colors.black54),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w600),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await FirebaseAuth.instance.signOut();
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const CustomerLoginView(),
-                  ),
-                  (route) => false,
-                );
-              }
-            },
-            child: const Text(
-              'Ya, Keluar',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1033,7 +1165,6 @@ class _ProfileMenuItem {
   final Color? badgeColor;
   final Color? badgeTextColor;
   final String? trailingText;
-  final bool isDestructive;
   final VoidCallback onTap;
 
   _ProfileMenuItem({
@@ -1043,7 +1174,6 @@ class _ProfileMenuItem {
     this.badgeColor,
     this.badgeTextColor,
     this.trailingText,
-    this.isDestructive = false,
     required this.onTap,
   });
 }

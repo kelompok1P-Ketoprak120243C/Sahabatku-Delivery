@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:shimmer/shimmer.dart';
 
 import 'cs_chat_view.dart';
+import 'order_detail_view.dart';
+import 'finding_driver_view.dart';
+import 'driver_found_view.dart';
 
 class OrdersView extends StatefulWidget {
   final String? userId;
@@ -14,7 +18,7 @@ class OrdersView extends StatefulWidget {
     this.userId,
     this.isDriverApp = false,
   });
-
+  
   @override
   State<OrdersView> createState() => _OrdersViewState();
 }
@@ -26,6 +30,13 @@ class _OrdersViewState extends State<OrdersView> {
   final Color _borderLight = const Color(0xFFE4E4E7);
 
   String _selectedServiceFilter = 'Semua'; // Semua, Ride, Food, Send
+  late final Stream<QuerySnapshot> _ordersStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _ordersStream = FirebaseFirestore.instance.collection('orders').snapshots();
+  }
 
   String get _effectiveUserId {
     if (widget.userId != null && widget.userId!.trim().isNotEmpty) {
@@ -64,7 +75,6 @@ class _OrdersViewState extends State<OrdersView> {
         s == 'dibatalkan';
   }
 
-  // Ambil waktu dari berbagai kemungkinan nama field timestamp di Firestore
   DateTime _extractDateTime(Map<String, dynamic> data) {
     final dynamic rawTs =
         data['timestamp'] ?? data['waktu_pesan'] ?? data['created_at'];
@@ -72,9 +82,9 @@ class _OrdersViewState extends State<OrdersView> {
     return DateTime.fromMillisecondsSinceEpoch(0);
   }
 
-  // Ambil jenis layanan (Ride / Food / Send)
   String _extractService(Map<String, dynamic> data) {
     final raw = (data['service_type'] ??
+            data['tipe_layanan'] ??
             data['jenis_layanan'] ??
             data['layanan'] ??
             'Ride')
@@ -90,8 +100,8 @@ class _OrdersViewState extends State<OrdersView> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
-      initialIndex: 0, // Default buka tab 'Riwayat' persis referensi Gojek
+      length: 2,
+      initialIndex: 0,
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
@@ -110,7 +120,6 @@ class _OrdersViewState extends State<OrdersView> {
             ),
           ),
           actions: [
-            // Tombol Pintasan CS (?) ala Gojek
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: IconButton(
@@ -140,7 +149,6 @@ class _OrdersViewState extends State<OrdersView> {
                 ),
               ),
             ),
-            // Tombol Ringkasan / Ekspor Transaksi ala Grab & Gojek
             Padding(
               padding: const EdgeInsets.only(right: 16),
               child: GestureDetector(
@@ -201,7 +209,6 @@ class _OrdersViewState extends State<OrdersView> {
                   tabs: const [
                     Tab(text: 'Riwayat'),
                     Tab(text: 'Dalam proses'),
-                    Tab(text: 'Terjadwal'),
                   ],
                 ),
               ],
@@ -215,36 +222,31 @@ class _OrdersViewState extends State<OrdersView> {
 
             // TAB 2: DALAM PROSES (Mencari Driver / Diproses / OTW)
             _buildOrdersTab(tabMode: 'ongoing'),
-
-            // TAB 3: TERJADWAL
-            _buildScheduledEmptyState(),
           ],
         ),
       ),
     );
   }
 
-  // ==========================================
-  // STREAM & FILTER PESANAN (ANTI BLOKIR INDEX)
-  // ==========================================
   Widget _buildOrdersTab({required String tabMode}) {
     final String uid = _effectiveUserId;
 
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('orders').snapshots(),
+      stream: _ordersStream,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: _brandBlue,
-            ),
+        if (!snapshot.hasData &&
+            snapshot.connectionState == ConnectionState.waiting) {
+          return ListView.separated(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            itemCount: 4,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) => _buildOrderSkeleton(),
           );
         }
 
         final allDocs = snapshot.data?.docs ?? [];
 
-        // Filter milik user yang sedang login (mendukung customer_id maupun id_customer)
         final userDocs = allDocs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           if (widget.isDriverApp) {
@@ -262,7 +264,6 @@ class _OrdersViewState extends State<OrdersView> {
           }
         }).toList();
 
-        // Filter berdasarkan Tab (Riwayat vs Dalam Proses)
         final tabFilteredDocs = userDocs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           final status = (data['status'] ?? 'pending').toString();
@@ -270,14 +271,12 @@ class _OrdersViewState extends State<OrdersView> {
           return tabMode == 'history' ? isHistory : !isHistory;
         }).toList();
 
-        // Filter berdasarkan Chip Layanan (Semua / Ride / Food / Send)
         final serviceFilteredDocs = tabFilteredDocs.where((doc) {
           if (_selectedServiceFilter == 'Semua') return true;
           final data = doc.data() as Map<String, dynamic>;
           return _extractService(data) == _selectedServiceFilter;
         }).toList();
 
-        // Urutkan dari yang paling baru di sisi client
         serviceFilteredDocs.sort((a, b) {
           final timeA = _extractDateTime(a.data() as Map<String, dynamic>);
           final timeB = _extractDateTime(b.data() as Map<String, dynamic>);
@@ -286,9 +285,7 @@ class _OrdersViewState extends State<OrdersView> {
 
         return Column(
           children: [
-            // Baris Chip Filter Layanan (Muncul jika user punya riwayat pesanan)
             if (tabFilteredDocs.isNotEmpty) _buildServiceFilterBar(),
-
             Expanded(
               child: serviceFilteredDocs.isEmpty
                   ? _buildEmptyState(isHistory: tabMode == 'history')
@@ -310,11 +307,8 @@ class _OrdersViewState extends State<OrdersView> {
     );
   }
 
-  // ==========================================
-  // CHIP FILTER LAYANAN (RIDE / FOOD / SEND)
-  // ==========================================
   Widget _buildServiceFilterBar() {
-    final filters = [
+    final List filters = [
       {'id': 'Semua', 'label': 'Semua'},
       {'id': 'Ride', 'label': 'Sahabat Ride'},
       {'id': 'Food', 'label': 'Sahabat Food'},
@@ -329,12 +323,15 @@ class _OrdersViewState extends State<OrdersView> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: filters.map((f) {
-            final bool isSelected = _selectedServiceFilter == f['id'];
+            final Map item = f as Map;
+            final String id = item['id'].toString();
+            final String label = item['label'].toString();
+            final bool isSelected = _selectedServiceFilter == id;
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: GestureDetector(
                 onTap: () {
-                  setState(() => _selectedServiceFilter = f['id']!);
+                  setState(() => _selectedServiceFilter = id);
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -352,7 +349,7 @@ class _OrdersViewState extends State<OrdersView> {
                     ),
                   ),
                   child: Text(
-                    f['label']!,
+                    label,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight:
@@ -369,9 +366,6 @@ class _OrdersViewState extends State<OrdersView> {
     );
   }
 
-  // ==========================================
-  // KARTU PESANAN CLEAN ENTERPRISE (GOJEK/GRAB STYLE)
-  // ==========================================
   Widget _buildEnterpriseOrderCard(String orderId, Map<String, dynamic> data) {
     final String service = _extractService(data);
     final String rawStatus = (data['status'] ?? 'pending').toString();
@@ -384,6 +378,7 @@ class _OrdersViewState extends State<OrdersView> {
 
     final String destination = (data['destination_name'] ??
             data['lokasi_tujuan'] ??
+            data['lokasi_antar'] ??
             data['tujuan'] ??
             data['nama_toko'] ??
             'Lokasi Tujuan')
@@ -404,10 +399,9 @@ class _OrdersViewState extends State<OrdersView> {
         ? DateFormat('dd MMM yyyy, HH:mm').format(dt)
         : 'Baru saja';
 
-    // Konfigurasi visual layanan menggunakan aset gambar lokal
     String assetPath = 'assets/rideicon.png';
     Color serviceAccent = _brandBlue;
-    
+
     if (service == 'Food') {
       assetPath = 'assets/foodicon.png';
       serviceAccent = const Color(0xFFEA580C);
@@ -416,10 +410,9 @@ class _OrdersViewState extends State<OrdersView> {
       serviceAccent = const Color(0xFF0D9488);
     }
 
-    // Konfigurasi status
-    final bool isDone =
-        _isCompletedOrCanceled(rawStatus) && !_isCanceled(rawStatus);
+    final bool isHistoryOrder = _isCompletedOrCanceled(rawStatus);
     final bool isBatal = _isCanceled(rawStatus);
+    final bool isDone = isHistoryOrder && !isBatal;
 
     String statusLabel = 'Dalam Proses';
     Color statusBg = const Color(0xFFE0F2FE);
@@ -453,7 +446,6 @@ class _OrdersViewState extends State<OrdersView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Baris Atas: Ikon Layanan, Nama Layanan, Waktu, dan Harga
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -464,7 +456,7 @@ class _OrdersViewState extends State<OrdersView> {
                     color: serviceAccent.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  padding: const EdgeInsets.all(2), // Padding agar gambar tidak mentok ke sisi kotak
+                  padding: const EdgeInsets.all(2),
                   child: Image.asset(
                     assetPath,
                     fit: BoxFit.contain,
@@ -542,13 +534,10 @@ class _OrdersViewState extends State<OrdersView> {
                 ),
               ],
             ),
-
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Divider(height: 1, color: Color(0xFFF1F5F9)),
             ),
-
-            // Baris Tengah: Rute Titik Jemput -> Tujuan
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -606,13 +595,11 @@ class _OrdersViewState extends State<OrdersView> {
                 ),
               ],
             ),
-
-            // Baris Bawah: Tombol Aksi Cepat ala Gojek (Pesan Lagi / Bantuan / Batalkan)
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (!_isCompletedOrCanceled(rawStatus)) ...[
+                if (!isHistoryOrder) ...[
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFDC2626),
@@ -640,8 +627,14 @@ class _OrdersViewState extends State<OrdersView> {
                 ],
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _textPrimary,
-                    side: BorderSide(color: _borderLight),
+                    foregroundColor:
+                        !isHistoryOrder ? _brandBlue : _textPrimary,
+                    backgroundColor: !isHistoryOrder
+                        ? const Color(0xFFF0F7FF)
+                        : Colors.transparent,
+                    side: BorderSide(
+                      color: !isHistoryOrder ? _brandBlue : _borderLight,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 6,
@@ -653,11 +646,11 @@ class _OrdersViewState extends State<OrdersView> {
                     ),
                   ),
                   onPressed: () => _bukaDetailPesanan(orderId, data),
-                  child: const Text(
-                    'Lihat detail',
-                    style: TextStyle(
+                  child: Text(
+                    !isHistoryOrder ? 'Lacak Pesanan' : 'Lihat detail',
+                    style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -669,9 +662,6 @@ class _OrdersViewState extends State<OrdersView> {
     );
   }
 
-  // ==========================================
-  // EMPTY STATE ALA GRAB & GOJEK (TANPA AI SLOP)
-  // ==========================================
   Widget _buildEmptyState({required bool isHistory}) {
     return Center(
       child: Padding(
@@ -679,7 +669,6 @@ class _OrdersViewState extends State<OrdersView> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Ilustrasi Dokumen Bertumpuk Bersih ala Grab
             SizedBox(
               width: 140,
               height: 110,
@@ -777,234 +766,48 @@ class _OrdersViewState extends State<OrdersView> {
     );
   }
 
-  Widget _buildScheduledEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 36),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF4F5F7),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(
-                Icons.calendar_today_outlined,
-                color: _textSecondary,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'Belum ada pesanan terjadwal',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: _textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Jadwal penjemputan Sahabat Ride atau pengiriman Sahabat Send yang kamu atur akan tampil di sini.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: _textSecondary,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // BOTTOM SHEET RINCIAN STRUK PESANAN
-  // ==========================================
+  // =========================================================
+  // NAVIGASI DINAMIS: JIKA MASIH BERJALAN -> BUKA PETA LIVE
+  // JIKA SUDAH SELESAI / BATAL -> BUKA ORDER DETAIL FULL PAGE
+  // =========================================================
   void _bukaDetailPesanan(String orderId, Map<String, dynamic> data) {
-    final String service = _extractService(data);
-    final String status = (data['status'] ?? 'Diproses').toString();
-    final String origin =
-        (data['origin_name'] ?? data['lokasi_jemput'] ?? '-').toString();
-    final String dest =
-        (data['destination_name'] ?? data['lokasi_tujuan'] ?? '-').toString();
-    final String driverName =
-        (data['nama_driver'] ?? data['driver_name'] ?? 'Menunggu Mitra Driver')
-            .toString();
-    final String vehicle =
-        (data['kendaraan_driver'] ?? data['plat'] ?? '-').toString();
-    final String payment =
-        (data['metode_pembayaran'] ?? data['payment_method'] ?? 'Tunai')
-            .toString();
-    final num price = (data['price'] ?? data['harga'] ?? 0) as num;
+    final String rawStatus =
+        (data['status'] ?? '').toString().toLowerCase().trim();
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Ringkasan Pesanan',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: _textPrimary,
-                    ),
-                  ),
-                  Text(
-                    '#${orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId.toUpperCase()}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: _textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _borderLight),
-                ),
-                child: Column(
-                  children: [
-                    _buildDetailRow('Layanan', 'Sahabat $service'),
-                    const SizedBox(height: 8),
-                    _buildDetailRow('Status', status.toUpperCase()),
-                    const SizedBox(height: 8),
-                    _buildDetailRow('Mitra Pengemudi', driverName),
-                    if (vehicle != '-') ...[
-                      const SizedBox(height: 8),
-                      _buildDetailRow('Kendaraan', vehicle),
-                    ],
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(height: 1),
-                    ),
-                    _buildDetailRow('Penjemputan', origin),
-                    const SizedBox(height: 8),
-                    _buildDetailRow('Tujuan', dest),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(height: 1),
-                    ),
-                    _buildDetailRow('Metode Bayar', payment),
-                    const SizedBox(height: 8),
-                    _buildDetailRow(
-                      'Total Biaya',
-                      _formatRupiah(price),
-                      isBold: true,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _textPrimary,
-                        side: BorderSide(color: _borderLight),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => CsChatView(
-                              customerId: _effectiveUserId,
-                              kategori:
-                                  'Bantuan Order #${orderId.length > 6 ? orderId.substring(0, 6) : orderId}',
-                            ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.help_outline_rounded, size: 18),
-                      label: const Text(
-                        'Laporkan Kendala',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+    if (!widget.isDriverApp && !_isCompletedOrCanceled(rawStatus)) {
+      if (rawStatus == 'mencari_driver' ||
+          rawStatus == 'pending' ||
+          rawStatus.contains('cari')) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const FindingDriverView()),
+        );
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => DriverFoundView(
+              dataOrder: data,
+              orderId: orderId,
+            ),
           ),
         );
-      },
+      }
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OrderDetailView(
+          orderId: orderId,
+          initialData: data,
+          customerId: _effectiveUserId,
+        ),
+      ),
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isBold = false}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: _textSecondary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: _textPrimary,
-              fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // KONFIRMASI PEMBATALAN PESANAN AKTIF
-  // ==========================================
   void _konfirmasiBatalkanPesanan(String orderId) {
     showDialog(
       context: context,
@@ -1059,9 +862,6 @@ class _OrdersViewState extends State<OrdersView> {
     );
   }
 
-  // ==========================================
-  // MODAL REKAP TRANSAKSI (TOMBOL KANAN ATAS ALA GRAB)
-  // ==========================================
   void _tampilkanRingkasanTransaksi(BuildContext context) async {
     final String uid = _effectiveUserId;
     final snap = await FirebaseFirestore.instance.collection('orders').get();
@@ -1082,8 +882,7 @@ class _OrdersViewState extends State<OrdersView> {
           _isCompletedOrCanceled(status) &&
           !_isCanceled(status)) {
         totalOrderSelesai++;
-        totalPengeluaran +=
-            (data['price'] ?? data['harga'] ?? 0) as num;
+        totalPengeluaran += (data['price'] ?? data['harga'] ?? 0) as num;
       }
     }
 
@@ -1180,6 +979,97 @@ class _OrdersViewState extends State<OrdersView> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrderSkeleton() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE4E4E7), width: 1),
+      ),
+      child: Shimmer.fromColors(
+        baseColor: Colors.grey.shade200,
+        highlightColor: Colors.grey.shade50,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(width: 120, height: 16, color: Colors.white),
+                      const SizedBox(height: 6),
+                      Container(width: 80, height: 12, color: Colors.white),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(width: 70, height: 16, color: Colors.white),
+                    const SizedBox(height: 6),
+                    Container(width: 50, height: 12, color: Colors.white),
+                  ],
+                ),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1, color: Colors.white),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(width: 14, height: 40, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        height: 14,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(height: 10),
+                      Container(width: 200, height: 14, color: Colors.white),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Container(
+                  width: 90,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
                   ),
                 ),
               ],
