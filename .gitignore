@@ -46,3 +46,6 @@ app.*.map.json
 
 # Kredensial Lokal
 lib/config/app_secrets.dart
+
+functions/.env
+functions/.env.local

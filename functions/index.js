@@ -8,20 +8,20 @@ const midtransClient = require("midtrans-client");
 admin.initializeApp();
 
 const snap = new midtransClient.Snap({
-  isProduction: false,
-  serverKey: "Mid-server-9gMh1xmlYjSvDqHAtG2IRXyE",
-  clientKey: "Mid-client-FNvTgezzo2MIiJXZ"
+  isProduction: process.env.MIDTRANS_IS_PRODUCTION === "true",
+  serverKey: process.env.MIDTRANS_SERVER_KEY || "",
+  clientKey: process.env.MIDTRANS_CLIENT_KEY || ""
 });
 
 // ==========================================
 // KONFIGURASI EMAIL LUPA PASSWORD
 // ==========================================
 const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-        user: 'sabilalrakha08@gmail.com', // 👈 Ganti pakai email Gmail lu
-        pass: 'ucgsvmpppphlyyzc'        // 👈 Ganti pakai 16 digit App Password Gmail lu
-    }
+  service: "gmail",
+  auth: {
+    user: process.env.SMTP_EMAIL || "",
+    pass: process.env.SMTP_APP_PASSWORD || ""
+  }
 });
 
 // ==========================================
@@ -280,15 +280,15 @@ exports.kirimNotifChatOtomatis = onDocumentCreated('orders/{orderId}/chats/{chat
     let targetCollection;
     let titleNotif;
 
-    // 👇 LOGIKA YANG UDAH DISESUAIKAN DENGAN NAMA TABEL LU 👇
+    // LOGIKA YANG UDAH DISESUAIKAN DENGAN NAMA TABEL
     if (sender === 'driver') {
         targetUserId = order.id_customer; 
         targetCollection = 'customers'; 
-        titleNotif = 'Pesan baru dari Driver 🛵';
+        titleNotif = 'Pesan baru dari Driver';
     } else {
         targetUserId = order.id_driver; 
-        targetCollection = 'active_drivers'; // 👈 Ini udah diganti ke active_drivers
-        titleNotif = 'Pesan baru dari Customer 👤';
+        targetCollection = 'active_drivers'; 
+        titleNotif = 'Pesan baru dari Customer';
     }
 
     if (!targetUserId) return console.log('Target user ID kosong');
@@ -296,7 +296,7 @@ exports.kirimNotifChatOtomatis = onDocumentCreated('orders/{orderId}/chats/{chat
     const userDoc = await getFirestore().collection(targetCollection).doc(targetUserId).get();
     if (!userDoc.exists) return console.log('Data user tidak ada di koleksi ' + targetCollection);
     
-    // 👇 CEK DUA-DUANYA BIAR AMAN (Karena di database lu namanya fcm_token) 👇
+    //CEK DUA-DUANYA BIAR AMAN (Karena di database namanya fcm_token)
     const fcmToken = userDoc.data().fcm_token || userDoc.data().fcmToken;
 
     if (!fcmToken) return console.log('User belum punya FCM Token');
