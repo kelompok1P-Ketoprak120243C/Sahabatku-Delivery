@@ -49,3 +49,8 @@ lib/config/app_secrets.dart
 
 functions/.env
 functions/.env.local
+
+# Konfigurasi Firebase Lokal
+lib/firebase_options.dart
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist

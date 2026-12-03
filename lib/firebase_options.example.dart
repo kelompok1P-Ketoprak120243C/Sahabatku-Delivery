@@ -41,8 +41,8 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDoBEMcRDbfEO8uMWNG26fsY--9fOwpsNc',
-    appId: '1:369914030180:web:03795d83d646b29778d771',
+    apiKey: 'ISI_API_KEY_FIREBASE_WEB_DI_SINI',
+    appId: '1:369914030180:web:ISI_APP_ID_WEB_DI_SINI',
     messagingSenderId: '369914030180',
     projectId: 'sahabatku-delivery',
     authDomain: 'sahabatku-delivery.firebaseapp.com',
@@ -50,16 +50,16 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDuRspr8M_aKztT-JesSDF9ojjKPRd1PuA',
-    appId: '1:369914030180:android:5ed2c7fd1dbfe7ba78d771',
+    apiKey: 'ISI_API_KEY_FIREBASE_ANDROID_DI_SINI',
+    appId: '1:369914030180:android:ISI_APP_ID_ANDROID_DI_SINI',
     messagingSenderId: '369914030180',
     projectId: 'sahabatku-delivery',
     storageBucket: 'sahabatku-delivery.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDHD4TGsDVJ8YwoLGGUXE7cTgQTBrR4JQE',
-    appId: '1:369914030180:ios:df65bd2efa8ce23c78d771',
+    apiKey: 'ISI_API_KEY_FIREBASE_IOS_DI_SINI',
+    appId: '1:369914030180:ios:ISI_APP_ID_IOS_DI_SINI',
     messagingSenderId: '369914030180',
     projectId: 'sahabatku-delivery',
     storageBucket: 'sahabatku-delivery.firebasestorage.app',
@@ -67,8 +67,8 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyDHD4TGsDVJ8YwoLGGUXE7cTgQTBrR4JQE',
-    appId: '1:369914030180:ios:df65bd2efa8ce23c78d771',
+    apiKey: 'ISI_API_KEY_FIREBASE_MACOS_DI_SINI',
+    appId: '1:369914030180:ios:ISI_APP_ID_MACOS_DI_SINI',
     messagingSenderId: '369914030180',
     projectId: 'sahabatku-delivery',
     storageBucket: 'sahabatku-delivery.firebasestorage.app',
@@ -76,12 +76,11 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyDoBEMcRDbfEO8uMWNG26fsY--9fOwpsNc',
-    appId: '1:369914030180:web:c60cfcaa97a7f76778d771',
+    apiKey: 'ISI_API_KEY_FIREBASE_WINDOWS_DI_SINI',
+    appId: '1:369914030180:web:ISI_APP_ID_WINDOWS_DI_SINI',
     messagingSenderId: '369914030180',
     projectId: 'sahabatku-delivery',
     authDomain: 'sahabatku-delivery.firebaseapp.com',
     storageBucket: 'sahabatku-delivery.firebasestorage.app',
   );
-
 }
