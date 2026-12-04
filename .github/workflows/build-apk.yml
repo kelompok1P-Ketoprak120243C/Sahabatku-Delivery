@@ -1,0 +1,77 @@
+name: Build & Kirim APK Customer ke Telegram
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          channel: 'stable'
+
+      - name: Buat file konfigurasi rahasia lokal dari GitHub Secrets
+        run: |
+          mkdir -p lib/config
+          
+          cat << 'EOF' > lib/config/app_secrets.dart
+          ${{ secrets.APP_SECRETS_DART }}
+          EOF
+          
+          cat << 'EOF' > lib/firebase_options.dart
+          ${{ secrets.FIREBASE_OPTIONS_DART }}
+          EOF
+          
+          cat << 'EOF' > android/app/google-services.json
+          ${{ secrets.GOOGLE_SERVICES_JSON }}
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build APK (Split per ABI)
+        run: flutter build apk --split-per-abi --release --android-skip-build-dependency-validation
+
+      - name: Kirim APK & info build ke Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_SHA: ${{ github.sha }}
+          AUTHOR: ${{ github.actor }}
+        run: |
+          SHORT_SHA=$(echo "$COMMIT_SHA" | cut -c1-7)
+          
+          CAPTION="📦 *Sahabatku Customer Build*
+          
+          🔖 *Commit:* \`$SHORT_SHA\`
+          ✍️ *Author:* $AUTHOR
+          📝 *Pesan:* $COMMIT_MSG
+          
+          📱 *Panduan Instalasi (Pilih Sesuai HP):*
+          • \`arm64-v8a\` → HP Android modern (64-bit) ✅
+          • \`armeabi-v7a\` → HP Android lama (32-bit)
+          • \`x86_64\` → Emulator PC"
+
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            curl -s -F chat_id="$CHAT_ID" \
+              -F document=@"$apk" \
+              -F caption="$CAPTION" \
+              -F parse_mode="Markdown" \
+              "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" > /dev/null
+          done
