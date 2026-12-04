@@ -70,7 +70,7 @@ class TopUpSuccessView extends StatelessWidget {
                 
                 const SizedBox(height: 8),
 
-                // Teks Nominal Top Up (Warna Biru Menonjol)
+                // Teks Nominal Top Up
                 Text(
                   _formatRupiah(nominal),
                   style: const TextStyle(
