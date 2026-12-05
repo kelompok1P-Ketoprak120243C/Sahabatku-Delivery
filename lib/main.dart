@@ -295,6 +295,29 @@ void main() async {
     }
   });
 
+  // =========================================================
+  // PENANGKAP ERROR (MENCEGAH BLANK SCREEN ABU-ABU DI RELEASE)
+  // =========================================================
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        color: const Color(0xFF8B0000), // Background merah gelap
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 50),
+        child: SingleChildScrollView(
+          child: Text(
+            'TANGKAP ERROR:\n${details.exceptionAsString()}\n\nStacktrace:\n${details.stack}',
+            style: const TextStyle(
+              color: Colors.yellow,
+              fontSize: 11,
+              fontWeight: FontWeight.normal,
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
   runApp(const SuperApp());
 }
 

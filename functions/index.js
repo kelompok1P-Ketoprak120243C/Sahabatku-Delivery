@@ -94,7 +94,11 @@ exports.createTopUpToken = functions.https.onCall(async (data, context) => {
     };
   } catch (error) {
     console.error("Gagal membuat token:", error);
-    throw new functions.https.HttpsError("internal", "Gagal menghubungi Midtrans.");
+    const detailError =
+    error?.ApiResponse?.error_messages?.join(", ") ||
+    error?.message ||
+    "Gagal menghubungi Midtrans.";
+    throw new functions.https.HttpsError("internal", detailError);
   }
 });
 
